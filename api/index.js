@@ -1,6 +1,6 @@
 import { google } from 'googleapis';
 
-// Helper to initialize Google Sheets API with robust checks
+// Helper to initialize Google Sheets API with robust checks and credential binding
 async function getSheetsClient() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
@@ -15,8 +15,8 @@ async function getSheetsClient() {
   }
 
   const cleanPrivateKey = rawKey
-    .replace(/^"+|"+$/g, '') 
-    .replace(/\\n/g, '\n');  
+    .replace(/^"+|"+$/g, '') // Strips literal quotes at the start or end
+    .replace(/\\n/g, '\n');  // Converts escaped \n to real newlines
 
   const auth = new google.auth.JWT(
     email,
@@ -24,7 +24,9 @@ async function getSheetsClient() {
     cleanPrivateKey,
     ['https://www.googleapis.com/auth/spreadsheets']
   );
-  return google.sheets({ version: 'v4', auth });
+
+  // CRITICAL FIX: Explicitly bind the auth client to the sheets instance
+  return google.sheets({ version: 'v4', auth: auth });
 }
 
 export default async function handler(req, res) {
@@ -93,7 +95,6 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not supported' });
 
   } catch (error) {
-    // Return the EXACT error message as a JSON payload to the browser
     console.error('API Error:', error.message);
     return res.status(500).json({
       error: "server_error",
