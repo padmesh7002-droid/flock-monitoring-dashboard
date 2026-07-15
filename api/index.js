@@ -1,7 +1,6 @@
 import { google } from 'googleapis';
 
 // Helper to initialize and explicitly authorize Google Sheets API
-// Helper to initialize and explicitly authorize Google Sheets API
 async function getSheetsClient() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   let rawKey = process.env.GOOGLE_PRIVATE_KEY;
@@ -15,24 +14,49 @@ async function getSheetsClient() {
     );
   }
 
-  // Double check formatting: replace escaped newlines with actual newline characters
-  rawKey = rawKey.replace(/^"+|"+$/g, ''); // Strip outer quotes if any exist
-  const cleanPrivateKey = rawKey.includes('\\n') 
-    ? rawKey.replace(/\\n/g, '\n') 
-    : rawKey;
+  // 1. Log properties of the key before cleaning
+  const rawLength = rawKey.length;
+  const startsWithQuote = rawKey.startsWith('"');
+  const endsWithQuote = rawKey.endsWith('"');
 
-  // Create JWT auth client
-  const auth = new google.auth.JWT(
-    email,
-    null,
-    cleanPrivateKey,
-    ['https://www.googleapis.com/auth/spreadsheets']
-  );
+  // 2. Clean the key safely
+  let cleanPrivateKey = rawKey.trim();
+  if (cleanPrivateKey.startsWith('"') && cleanPrivateKey.endsWith('"')) {
+    cleanPrivateKey = cleanPrivateKey.substring(1, cleanPrivateKey.length - 1);
+  }
+  
+  // Replace escaped newlines with actual newline characters
+  cleanPrivateKey = cleanPrivateKey.replace(/\\n/g, '\n');
 
-  // Complete token handshake
-  await auth.authorize();
+  const cleanLength = cleanPrivateKey.length;
 
-  return google.sheets({ version: 'v4', auth });
+  // 3. Fallback check: If the key somehow became empty, halt and explain why
+  if (!cleanPrivateKey || cleanLength === 0) {
+    throw new Error(
+      `KEY_EMPTY_ERROR: The private key became empty after processing. ` +
+      `Raw Length: ${rawLength} | Clean Length: ${cleanLength} | ` +
+      `Started with quote: ${startsWithQuote} | Ended with quote: ${endsWithQuote}`
+    );
+  }
+
+  try {
+    const auth = new google.auth.JWT(
+      email,
+      null,
+      cleanPrivateKey,
+      ['https://www.googleapis.com/auth/spreadsheets']
+    );
+
+    await auth.authorize();
+    return google.sheets({ version: 'v4', auth });
+  } catch (authError) {
+    // Catch auth failures specifically and print out diagnostic metadata of the key
+    throw new Error(
+      `AUTH_FAILED: ${authError.message} (Key Details -> Raw Length: ${rawLength}, ` +
+      `Clean Length: ${cleanLength}, Key Starts With: "${cleanPrivateKey.substring(0, 30)}...", ` +
+      `Key Ends With: "...${cleanPrivateKey.substring(cleanPrivateKey.length - 20)}")`
+    );
+  }
 }
 
 export default async function handler(req, res) {
