@@ -1,15 +1,25 @@
 import { google } from 'googleapis';
-
-// Helper to initialize Google Sheets API
-// Helper to initialize Google Sheets API
 async function getSheetsClient() {
-  // Automatically strip any leading/trailing literal quotes and fix newline characters
-  const cleanPrivateKey = process.env.GOOGLE_PRIVATE_KEY
-    .replace(/^"+|"+$/g, '') // Strips literal quotes at the start or end
-    .replace(/\\n/g, '\n');  // Converts escaped \n to real newlines
+  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+  const rawKey = process.env.GOOGLE_PRIVATE_KEY;
+  const sheetId = process.env.GOOGLE_SHEET_ID;
+
+  // Let's throw a clear error that displays what Vercel is reading
+  if (!email || !rawKey || !sheetId) {
+    throw new Error(
+      `Vercel Environment Check Failed! ` +
+      `Email Loaded: ${email ? "YES" : "NO (Missing)"} | ` +
+      `Private Key Loaded: ${rawKey ? "YES" : "NO (Missing)"} | ` +
+      `Sheet ID Loaded: ${sheetId ? "YES" : "NO (Missing)"}`
+    );
+  }
+
+  const cleanPrivateKey = rawKey
+    .replace(/^"+|"+$/g, '') 
+    .replace(/\\n/g, '\n');  
 
   const auth = new google.auth.JWT(
-    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+    email,
     null,
     cleanPrivateKey,
     ['https://www.googleapis.com/auth/spreadsheets']
