@@ -1,6 +1,6 @@
 import { google } from 'googleapis';
 
-// Helper to initialize Google Sheets API with robust checks and credential binding
+// Helper to initialize and explicitly authorize Google Sheets API
 async function getSheetsClient() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
@@ -18,6 +18,7 @@ async function getSheetsClient() {
     .replace(/^"+|"+$/g, '') // Strips literal quotes at the start or end
     .replace(/\\n/g, '\n');  // Converts escaped \n to real newlines
 
+  // Create JWT auth client
   const auth = new google.auth.JWT(
     email,
     null,
@@ -25,8 +26,11 @@ async function getSheetsClient() {
     ['https://www.googleapis.com/auth/spreadsheets']
   );
 
-  // CRITICAL FIX: Explicitly bind the auth client to the sheets instance
-  return google.sheets({ version: 'v4', auth: auth });
+  // CRITICAL FIX: Explicitly complete the token authorization handshake
+  await auth.authorize();
+
+  // Return authorized Sheets API client instance
+  return google.sheets({ version: 'v4', auth });
 }
 
 export default async function handler(req, res) {
