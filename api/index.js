@@ -1,4 +1,4 @@
-const { google } = require('googleapis');
+import { google } from 'googleapis';
 
 // Helper to initialize Google Sheets API
 async function getSheetsClient() {
@@ -11,7 +11,8 @@ async function getSheetsClient() {
   return google.sheets({ version: 'v4', auth });
 }
 
-module.exports = async (req, res) => {
+// Vercel Serverless Entry Point
+export default async function handler(req, res) {
   // Set CORS headers so your website can talk to this API cleanly
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-device-api-key');
@@ -64,7 +65,7 @@ module.exports = async (req, res) => {
       ]);
 
       // Extract the DOB value if it exists
-      let dob = "2026-07-01"; // Fallback default matching your screenshot
+      let dob = "2026-07-01"; // Default fallback
       if (configResponse && configResponse.data.values && configResponse.data.values[0]) {
         const row = configResponse.data.values[0];
         if (row[0] === 'dob' && row[1]) {
@@ -78,10 +79,10 @@ module.exports = async (req, res) => {
       });
     }
 
-    return res.status(450).json({ error: 'Method not supported' });
+    return res.status(405).json({ error: 'Method not supported' });
 
   } catch (error) {
     console.error('Database Operation Error:', error);
     return res.status(500).json({ error: error.message });
   }
-};
+}
