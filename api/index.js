@@ -90,6 +90,7 @@ const spreadsheetId = process.env.GOOGLE_SHEET_ID ? process.env.GOOGLE_SHEET_ID.
 
       return res.status(200).json({
         dob: dob,
+        api_status: "active_v2",
         data: readingsResponse.data.values || []
       });
     }
