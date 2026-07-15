@@ -1,22 +1,25 @@
 import { google } from 'googleapis';
+import { google } from 'googleapis';
+
 async function getSheetsClient() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
   const sheetId = process.env.GOOGLE_SHEET_ID;
 
-  // Let's throw a clear error that displays what Vercel is reading
+  // 1. If variables are completely missing, halt here and throw a clear browser-visible error
   if (!email || !rawKey || !sheetId) {
     throw new Error(
-      `Vercel Environment Check Failed! ` +
-      `Email Loaded: ${email ? "YES" : "NO (Missing)"} | ` +
-      `Private Key Loaded: ${rawKey ? "YES" : "NO (Missing)"} | ` +
-      `Sheet ID Loaded: ${sheetId ? "YES" : "NO (Missing)"}`
+      `ENVIRONMENT CONFIGURATION ERROR: Missing required variables. ` +
+      `Email loaded: ${email ? "YES" : "NO"} | ` +
+      `Private Key loaded: ${rawKey ? "YES" : "NO"} | ` +
+      `Sheet ID loaded: ${sheetId ? "YES" : "NO"}`
     );
   }
 
+  // 2. Clean the raw private key
   const cleanPrivateKey = rawKey
-    .replace(/^"+|"+$/g, '') 
-    .replace(/\\n/g, '\n');  
+    .replace(/^"+|"+$/g, '') // Remove literal quotes
+    .replace(/\\n/g, '\n');  // Handle escaped newlines
 
   const auth = new google.auth.JWT(
     email,
