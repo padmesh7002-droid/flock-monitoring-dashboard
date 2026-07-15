@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Poultry Monitoring System</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        
+        body { 
+            display: flex; 
+            height: 100vh; 
+            background-color: #f4f6f9; 
+            color: #333; 
+            overflow: hidden; 
+        }
+        
+        /* Sidebar Styling (Desktop Default) */
+        .sidebar { 
+            width: 260px; 
+            background-color: #0f172a; 
+            color: white; 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+            flex-shrink: 0;
+        }
+        .brand { font-size: 18px; font-weight: bold; color: #38bdf8; line-height: 1.3; }
+        .sub-brand { font-size: 12px; color: #94a3b8; margin-bottom: 30px; }
+        .menu-container { display: flex; flex-direction: column; }
+        .menu-item { display: flex; align-items: center; padding: 12px 15px; margin-bottom: 8px; color: #cbd5e1; text-decoration: none; border-radius: 8px; font-weight: 500; cursor: pointer; transition: 0.2s; }
+        .menu-item i { margin-right: 12px; font-size: 18px; width: 20px; text-align: center; }
+        .menu-item.active { background-color: #0284c7; color: white; }
+        .menu-item:hover:not(.active) { background-color: #1e293b; }
+        .device-info-box { background-color: #1e293b; padding: 15px; border-radius: 8px; font-size: 12px; color: #94a3b8; line-height: 1.6; }
+
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+        
+        .top-bar { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 20px 40px; 
+            background-color: white; 
+            border-bottom: 1px solid #e2e8f0; 
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .top-bar h1 { font-size: 24px; color: #1e293b; }
+        
+        .controls-container { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .dob-form { display: flex; align-items: center; gap: 8px; background-color: #f1f5f9; padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1; }
+        .dob-form label { font-size: 12px; font-weight: 600; color: #475569; }
+        .dob-form input { border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 4px; font-size: 13px; outline: none; background: white; }
+        .dob-form button { background-color: #0f172a; color: white; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+
+        .btn { display: inline-flex; align-items: center; gap: 8px; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 14px; color: white; text-decoration: none; white-space: nowrap; }
+        .refresh-btn { background-color: #0284c7; }
+        .wifi-btn { background-color: #10b981; }
+        
+        .tab-content { display: none; padding: 40px; }
+        .tab-content.active { display: block; }
+
+        /* Dashboard Responsive Grid System Layout */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 25px; }
+        .card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); border-left: 5px solid transparent; }
+        .card.temp { border-left-color: #f59e0b; }
+        .card.hum { border-left-color: #3b82f6; }
+        .card.thi { border-left-color: #ec4899; }
+        .card.age { border-left-color: #10b981; }
+        .card-label { font-size: 14px; font-weight: 600; color: #64748b; }
+        .card-value { font-size: 36px; font-weight: bold; margin: 10px 0; }
+        
+        .badge { display: inline-block; padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 20px; text-transform: capitalize; }
+        .badge.critical { background-color: #fee2e2; color: #dc2626; }
+        .badge.warn { background-color: #fef3c7; color: #d97706; }
+        .badge.success { background-color: #d1fae5; color: #059669; }
+        .badge.info { background-color: #dbeafe; color: #2563eb; }
+
+        .status-banner { grid-column: 1 / -1; background-color: #1e293b; color: white; padding: 20px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        
+        /* Analytics Tab Containers Layout */
+        .analytics-container { display: grid; grid-template-columns: 2fr 1fr; gap: 25px; }
+        .chart-card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); overflow: hidden; }
+        .export-card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 15px; }
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        .input-group label { font-size: 13px; font-weight: 600; color: #475569; }
+        .input-group input { padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+        .download-btn { background-color: #4f46e5; text-align: center; justify-content: center; margin-top: 10px; }
+
+        /* Alerts Table Responsive Wrapper CSS */
+        .alerts-card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .alerts-table { width: 100%; border-collapse: collapse; margin-top: 20px; text-align: left; min-width: 600px; }
+        .alerts-table th { background-color: #f8fafc; padding: 12px 16px; border-bottom: 2px solid #e2e8f0; color: #475569; font-weight: 600; }
+        .alerts-table td { padding: 14px 16px; border-bottom: 1px solid #e2e8f0; color: #334155; font-size: 15px; }
+
+        .empty-placeholder { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); text-align: center; color: #64748b; }
+        .placeholder-icon { font-size: 48px; color: #cbd5e1; margin-bottom: 15px; }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; overflow: auto; height: auto; }
+            .sidebar { width: 100%; padding: 15px; border-bottom: 3px solid #0284c7; }
+            .sub-brand { margin-bottom: 15px; }
+            .menu-container { flex-direction: row; flex-wrap: wrap; gap: 5px; }
+            .menu-item { margin-bottom: 0; padding: 8px 12px; font-size: 13px; flex: 1 1 auto; justify-content: center; }
+            .menu-item i { margin-right: 6px; font-size: 15px; width: auto; }
+            .device-info-box { display: none; }
+            
+            .top-bar { padding: 15px 20px; justify-content: center; text-align: center; }
+            .top-bar h1 { font-size: 20px; width: 100%; }
+            .controls-container { width: 100%; justify-content: center; }
+            .dob-form { width: 100%; justify-content: space-between; }
+            .btn { width: 100%; justify-content: center; }
+
+            .tab-content { padding: 20px 15px; }
+            .analytics-container { grid-template-columns: 1fr; }
+            .card-value { font-size: 30px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div>
+            <div class="brand">Smart Poultry Monitoring System</div>
+            <div class="sub-brand">Air & Biological Monitoring System</div>
+            
+            <div class="menu-container">
+                <div class="menu-item active" id="nav-dash" onclick="switchTab('dash')"><i class="fa-solid fa-house"></i> Dashboard</div>
+                <div class="menu-item" id="nav-alerts" onclick="switchTab('alerts')"><i class="fa-solid fa-bell"></i> Alerts Panel</div>
+                <div class="menu-item" id="nav-history" onclick="switchTab('history')"><i class="fa-solid fa-folder-open"></i> History Log</div>
+                <div class="menu-item" id="nav-energy" onclick="switchTab('energy')"><i class="fa-solid fa-bolt"></i> Energy Monitoring</div>
+            </div>
+        </div>
+        
+        <div class="device-info-box">
+            <div><span style="width:8px; height:8px; background-color:#10b981; border-radius:50%; display:inline-block; margin-right:5px;"></span><strong>Device Online</strong></div>
+            <div style="margin-top: 5px;">ID: AQ-MONITOR-01</div>
+            <div style="margin-top: 2px;">Data Destination: Google Sheet</div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <h1 id="page-title">Poultry Cluster Telemetry</h1>
+            <div class="controls-container">
+                <a href="http://192.168.4.1" target="_blank" class="btn wifi-btn"><i class="fa-solid fa-wifi"></i> Wi-Fi Settings</a>
+                <button class="btn refresh-btn" onclick="fetchDatabaseData()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+        </div>
+
+        <div id="tab-dash" class="tab-content active">
+            <div class="status-banner">
+                <div>
+                    <div style="font-size: 14px; color: #94a3b8;">SYSTEM INTEGRITY MONITOR</div>
+                    <div id="dispatch-status" style="font-size: 20px; font-weight: bold; margin-top: 5px;">Synchronized with Cloud</div>
+                </div>
+                <i class="fa-solid fa-circle-check" style="font-size: 32px; color: #38bdf8;"></i>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card temp">
+                    <div class="card-label">Temperature</div>
+                    <div class="card-value" id="latest-temp">--<span style="font-size:16px; color:#64748b;"> °C</span></div>
+                    <span class="badge success" id="badge-temp">Stable</span>
+                </div>
+                <div class="card hum">
+                    <div class="card-label">Humidity</div>
+                    <div class="card-value" id="latest-humidity">--<span style="font-size:16px; color:#64748b;"> %</span></div>
+                    <span class="badge info" id="badge-hum">Active</span>
+                </div>
+                <div class="card thi">
+                    <div class="card-label">Calculated THI</div>
+                    <div class="card-value" id="latest-thi">--</div>
+                    <span class="badge success" id="badge-thi">Normal</span>
+                </div>
+                <div class="card age">
+                    <div class="card-label">Flock Maturity Age</div>
+                    <div class="card-value" id="latest-age">--<span style="font-size:16px; color:#64748b;"> Weeks</span></div>
+                    <span class="badge success">Tracked</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-alerts" class="tab-content">
+            <div class="alerts-card">
+                <h3>System Anomalies & Parameter Spikes</h3>
+                <div class="table-responsive">
+                    <table class="alerts-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Parameter</th>
+                                <th>Value</th>
+                                <th>Issue Details</th>
+                                <th>Status Badge</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alerts-table-body">
+                            <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Scanning database rows for anomalies...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-history" class="tab-content">
+            <div class="analytics-container">
+                <div class="chart-card">
+                    <h3 style="color:#1e293b; font-size:18px; margin-bottom:15px;">Live Sensor Trends</h3>
+                    <canvas id="telemetryChart" style="max-height: 400px; width: 100%;"></canvas>
+                </div>
+                <div class="export-card">
+                    <h3>Database Info</h3>
+                    <p style="font-size:14px; color:#64748b; line-height: 1.5;">This dashboard reads from the Google Sheet connected to your architecture via serverless endpoints.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-energy" class="tab-content">
+            <div class="empty-placeholder">
+                <div class="placeholder-icon"><i class="fa-solid fa-solar-panel"></i></div>
+                <h2>Energy Monitoring Module</h2>
+                <p style="margin-top: 10px;">This panel is ready for future integration with load sensors, current transformers, or power metrics monitoring.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let telemetryChart = null;
+        let globalCachedData = []; // Keeps track of spreadsheet data arrays locally
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            
+            if(tabName === 'dash') {
+                document.getElementById('tab-dash').classList.add('active');
+                document.getElementById('nav-dash').classList.add('active');
+                document.getElementById('page-title').innerText = "Poultry Cluster Telemetry";
+            } else if(tabName === 'alerts') {
+                document.getElementById('tab-alerts').classList.add('active');
+                document.getElementById('nav-alerts').classList.add('active');
+                document.getElementById('page-title').innerText = "System Notifications";
+                parseAnomalies();
+            } else if(tabName === 'history') {
+                document.getElementById('tab-history').classList.add('active');
+                document.getElementById('nav-history').classList.add('active');
+                document.getElementById('page-title').innerText = "Analytics & Data Logs";
+                loadChartData();
+            } else if(tabName === 'energy') {
+                document.getElementById('tab-energy').classList.add('active');
+                document.getElementById('nav-energy').classList.add('active');
+                document.getElementById('page-title').innerText = "Energy Monitoring Analytics";
+            }
+        }
+
+        async function fetchDatabaseData() {
+            try {
+                // Fetch readings array from your actual endpoint: api/index.js
+                const response = await fetch('/api/index');
+                const result = await response.json();
+                
+                if (!result.data || result.data.length <= 1) return;
+                
+                globalCachedData = result.data; // Store full table array: [Timestamp, Temp, Hum, THI, AgeWeeks, Week]
+                const latestRow = globalCachedData[globalCachedData.length - 1];
+
+                // Map elements to Dashboard Viewport Cards
+                document.getElementById('latest-temp').innerHTML = `${latestRow[1]}<span style="font-size:16px; color:#64748b;"> °C</span>`;
+                document.getElementById('latest-humidity').innerHTML = `${latestRow[2]}<span style="font-size:16px; color:#64748b;"> %</span>`;
+                document.getElementById('latest-thi').innerText = latestRow[3];
+                document.getElementById('latest-age').innerHTML = `${latestRow[4]}<span style="font-size:16px; color:#64748b;"> Weeks</span>`;
+
+                // Handle conditional alert evaluation boundaries on UI indicators
+                const currentThi = parseFloat(latestRow[3]);
+                const thiBadge = document.getElementById('badge-thi');
+                if (currentThi > 82) {
+                    thiBadge.className = "badge critical";
+                    thiBadge.innerText = "Severe Stress";
+                } else if (currentThi > 74) {
+                    thiBadge.className = "badge warn";
+                    thiBadge.innerText = "Mild Alert";
+                } else {
+                    thiBadge.className = "badge success";
+                    thiBadge.innerText = "Comfortable";
+                }
+            } catch (err) {
+                console.error("Failed to map live sheet feeds:", err);
+            }
+        }
+
+        function parseAnomalies() {
+            const body = document.getElementById('alerts-table-body');
+            if (globalCachedData.length <= 1) {
+                body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No data streams fetched yet.</td></tr>';
+                return;
+            }
+
+            body.innerHTML = '';
+            let anomalyDetected = false;
+
+            // Iterate through rows (skipping spreadsheet text header row 0)
+            for(let i = globalCachedData.length - 1; i >= 1; i--) {
+                const row = globalCachedData[i];
+                const timestamp = new Date(row[0]).toLocaleString();
+                const temp = parseFloat(row[1]);
+                const hum = parseFloat(row[2]);
+                const thi = parseFloat(row[3]);
+
+                // Define limits to track spikes dynamically on client layout
+                if (thi > 78 || temp > 35) {
+                    anomalyDetected = true;
+                    body.innerHTML += `<tr>
+                        <td>${timestamp}</td>
+                        <td><strong>Environment Spike</strong></td>
+                        <td><code>T: ${temp}°C | THI: ${thi}</code></td>
+                        <td>Critical metrics detected outside flock standard safety comfort parameters.</td>
+                        <td><span class="badge critical">Critical</span></td>
+                    </tr>`;
+                }
+            }
+
+            if(!anomalyDetected) {
+                body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No spike anomalies logged inside current window parameters.</td></tr>';
+            }
+        }
+
+        function loadChartData() {
+            if (globalCachedData.length <= 1) return;
+
+            // Extract values out from columns across rows
+            const graphRows = globalCachedData.slice(1).slice(-20); // Track final 20 logs cleanly
+            const labels = graphRows.map(row => new Date(row[0]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+            const tempValues = graphRows.map(row => parseFloat(row[1]));
+            const humValues = graphRows.map(row => parseFloat(row[2]));
+            const thiValues = graphRows.map(row => parseFloat(row[3]));
+
+            const ctx = document.getElementById('telemetryChart').getContext('2d');
+            if (telemetryChart) { telemetryChart.destroy(); }
+            
+            telemetryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Temp (°C)', data: tempValues, borderColor: '#f59e0b', backgroundColor: 'transparent', tension: 0.2 },
+                        { label: 'Humidity (%)', data: humValues, borderColor: '#3b82f6', backgroundColor: 'transparent', tension: 0.2 },
+                        { label: 'THI Index', data: thiValues, borderColor: '#ec4899', backgroundColor: 'transparent', tension: 0.2 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        // Initialize setup pipelines
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchDatabaseData();
+            setInterval(fetchDatabaseData, 15000); // Continuous cloud syncing cycles every 15 seconds
+        });
+    </script>
+</body>
+</html>
