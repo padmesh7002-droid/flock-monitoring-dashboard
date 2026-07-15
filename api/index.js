@@ -1,11 +1,17 @@
 import { google } from 'googleapis';
 
 // Helper to initialize Google Sheets API
+// Helper to initialize Google Sheets API
 async function getSheetsClient() {
+  // Automatically strip any leading/trailing literal quotes and fix newline characters
+  const cleanPrivateKey = process.env.GOOGLE_PRIVATE_KEY
+    .replace(/^"+|"+$/g, '') // Strips literal quotes at the start or end
+    .replace(/\\n/g, '\n');  // Converts escaped \n to real newlines
+
   const auth = new google.auth.JWT(
     process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
     null,
-    process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+    cleanPrivateKey,
     ['https://www.googleapis.com/auth/spreadsheets']
   );
   return google.sheets({ version: 'v4', auth });
