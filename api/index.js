@@ -28,8 +28,7 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const spreadsheetId = process.env.GOOGLE_SHEET_ID;
-
+const spreadsheetId = process.env.GOOGLE_SHEET_ID ? process.env.GOOGLE_SHEET_ID.trim() : '';
   try {
     const sheets = await getSheetsClient();
 
