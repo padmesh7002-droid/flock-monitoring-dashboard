@@ -1,0 +1,87 @@
+const { google } = require('googleapis');
+
+// Helper to initialize Google Sheets API
+async function getSheetsClient() {
+  const auth = new google.auth.JWT(
+    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+    null,
+    process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+    ['https://www.googleapis.com/auth/spreadsheets']
+  );
+  return google.sheets({ version: 'v4', auth });
+}
+
+module.exports = async (req, res) => {
+  // Set CORS headers so your website can talk to this API cleanly
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-device-api-key');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const spreadsheetId = process.env.GOOGLE_SHEET_ID;
+
+  try {
+    const sheets = await getSheetsClient();
+
+    // ==========================================
+    // 1. HANDLE ESP32 INCOMING DATA (POST)
+    // ==========================================
+    if (req.method === 'POST') {
+      const incomingApiKey = req.headers['x-device-api-key'];
+      if (incomingApiKey !== process.env.DEVICE_API_KEY) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid API Key' });
+      }
+
+      const { temperature, humidity, ageWeeks } = req.body;
+      const timestamp = new Date().toISOString();
+      const thi = (0.8 * temperature) + ((humidity / 100.0) * (temperature - 14.4)) + 46.4;
+      const weekLabel = `Week ${Math.floor(ageWeeks)}`;
+
+      // Append raw reading row to 'Readings' sheet
+      await sheets.spreadsheets.values.append({
+        spreadsheetId,
+        range: 'Readings!A:F',
+        valueInputOption: 'USER_ENTERED',
+        requestBody: {
+          values: [[timestamp, temperature, humidity, thi.toFixed(2), ageWeeks.toFixed(2), weekLabel]]
+        }
+      });
+
+      return res.status(200).json({ status: 'success', message: 'Data logged successfully' });
+    }
+
+    // ==========================================
+    // 2. HANDLE DASHBOARD / ESP32 FETCH (GET)
+    // ==========================================
+    if (req.method === 'GET') {
+      // Fetch both the 'Readings' data and the 'Config' values in parallel
+      const [readingsResponse, configResponse] = await Promise.all([
+        sheets.spreadsheets.values.get({ spreadsheetId, range: 'Readings!A:F' }),
+        sheets.spreadsheets.values.get({ spreadsheetId, range: 'Config!A2:B2' }).catch(() => null)
+      ]);
+
+      // Extract the DOB value if it exists
+      let dob = "2026-07-01"; // Fallback default matching your screenshot
+      if (configResponse && configResponse.data.values && configResponse.data.values[0]) {
+        const row = configResponse.data.values[0];
+        if (row[0] === 'dob' && row[1]) {
+          dob = row[1];
+        }
+      }
+
+      return res.status(200).json({
+        dob: dob,
+        data: readingsResponse.data.values || []
+      });
+    }
+
+    return res.status(450).json({ error: 'Method not supported' });
+
+  } catch (error) {
+    console.error('Database Operation Error:', error);
+    return res.status(500).json({ error: error.message });
+  }
+};
