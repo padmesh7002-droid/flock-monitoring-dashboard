@@ -1,25 +1,22 @@
 import { google } from 'googleapis';
-import { google } from 'googleapis';
 
+// Helper to initialize Google Sheets API with robust checks
 async function getSheetsClient() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
   const sheetId = process.env.GOOGLE_SHEET_ID;
 
-  // 1. If variables are completely missing, halt here and throw a clear browser-visible error
   if (!email || !rawKey || !sheetId) {
     throw new Error(
-      `ENVIRONMENT CONFIGURATION ERROR: Missing required variables. ` +
-      `Email loaded: ${email ? "YES" : "NO"} | ` +
+      `CONFIG_ERROR: Email loaded: ${email ? "YES" : "NO"} | ` +
       `Private Key loaded: ${rawKey ? "YES" : "NO"} | ` +
       `Sheet ID loaded: ${sheetId ? "YES" : "NO"}`
     );
   }
 
-  // 2. Clean the raw private key
   const cleanPrivateKey = rawKey
-    .replace(/^"+|"+$/g, '') // Remove literal quotes
-    .replace(/\\n/g, '\n');  // Handle escaped newlines
+    .replace(/^"+|"+$/g, '') 
+    .replace(/\\n/g, '\n');  
 
   const auth = new google.auth.JWT(
     email,
@@ -30,9 +27,7 @@ async function getSheetsClient() {
   return google.sheets({ version: 'v4', auth });
 }
 
-// Vercel Serverless Entry Point
 export default async function handler(req, res) {
-  // Set CORS headers so your website can talk to this API cleanly
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-device-api-key');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -41,9 +36,9 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-const spreadsheetId = process.env.GOOGLE_SHEET_ID ? process.env.GOOGLE_SHEET_ID.trim() : '';
   try {
     const sheets = await getSheetsClient();
+    const spreadsheetId = process.env.GOOGLE_SHEET_ID.trim();
 
     // ==========================================
     // 1. HANDLE ESP32 INCOMING DATA (POST)
@@ -59,7 +54,6 @@ const spreadsheetId = process.env.GOOGLE_SHEET_ID ? process.env.GOOGLE_SHEET_ID.
       const thi = (0.8 * temperature) + ((humidity / 100.0) * (temperature - 14.4)) + 46.4;
       const weekLabel = `Week ${Math.floor(ageWeeks)}`;
 
-      // Append raw reading row to 'Readings' sheet
       await sheets.spreadsheets.values.append({
         spreadsheetId,
         range: 'Readings!A:F',
@@ -76,14 +70,12 @@ const spreadsheetId = process.env.GOOGLE_SHEET_ID ? process.env.GOOGLE_SHEET_ID.
     // 2. HANDLE DASHBOARD / ESP32 FETCH (GET)
     // ==========================================
     if (req.method === 'GET') {
-      // Fetch both the 'Readings' data and the 'Config' values in parallel
       const [readingsResponse, configResponse] = await Promise.all([
         sheets.spreadsheets.values.get({ spreadsheetId, range: 'Readings!A:F' }),
         sheets.spreadsheets.values.get({ spreadsheetId, range: 'Config!A2:B2' }).catch(() => null)
       ]);
 
-      // Extract the DOB value if it exists
-      let dob = "2026-07-01"; // Default fallback
+      let dob = "2026-07-01";
       if (configResponse && configResponse.data.values && configResponse.data.values[0]) {
         const row = configResponse.data.values[0];
         if (row[0] === 'dob' && row[1]) {
@@ -101,7 +93,11 @@ const spreadsheetId = process.env.GOOGLE_SHEET_ID ? process.env.GOOGLE_SHEET_ID.
     return res.status(405).json({ error: 'Method not supported' });
 
   } catch (error) {
-    console.error('Database Operation Error:', error);
-    return res.status(500).json({ error: error.message });
+    // Return the EXACT error message as a JSON payload to the browser
+    console.error('API Error:', error.message);
+    return res.status(500).json({
+      error: "server_error",
+      details: error.message
+    });
   }
 }
