@@ -1,9 +1,10 @@
 import { google } from 'googleapis';
 
 // Helper to initialize and explicitly authorize Google Sheets API
+// Helper to initialize and explicitly authorize Google Sheets API
 async function getSheetsClient() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const rawKey = process.env.GOOGLE_PRIVATE_KEY;
+  let rawKey = process.env.GOOGLE_PRIVATE_KEY;
   const sheetId = process.env.GOOGLE_SHEET_ID;
 
   if (!email || !rawKey || !sheetId) {
@@ -14,9 +15,11 @@ async function getSheetsClient() {
     );
   }
 
-  const cleanPrivateKey = rawKey
-    .replace(/^"+|"+$/g, '') // Strips literal quotes at the start or end
-    .replace(/\\n/g, '\n');  // Converts escaped \n to real newlines
+  // Double check formatting: replace escaped newlines with actual newline characters
+  rawKey = rawKey.replace(/^"+|"+$/g, ''); // Strip outer quotes if any exist
+  const cleanPrivateKey = rawKey.includes('\\n') 
+    ? rawKey.replace(/\\n/g, '\n') 
+    : rawKey;
 
   // Create JWT auth client
   const auth = new google.auth.JWT(
@@ -26,10 +29,9 @@ async function getSheetsClient() {
     ['https://www.googleapis.com/auth/spreadsheets']
   );
 
-  // CRITICAL FIX: Explicitly complete the token authorization handshake
+  // Complete token handshake
   await auth.authorize();
 
-  // Return authorized Sheets API client instance
   return google.sheets({ version: 'v4', auth });
 }
 
